@@ -1,0 +1,22 @@
+# AI 学术写作助手（重构版）依赖
+# Python 3.10+
+
+# Web 框架
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+
+# 配置
+python-dotenv==1.1.0
+
+# HTTP 客户端（LLM 调用）
+requests==2.32.3
+
+# Word 文档读写
+python-docx==1.1.2
+
+# PDF 文本提取（可选，缺省仍可用 txt/md/docx）
+pypdf==5.1.0
+
+# 中文分词（本地规则引擎）
+jieba==0.42.1

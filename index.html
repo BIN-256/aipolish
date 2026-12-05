@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 学术写作助手</title>
+<style>
+  :root {
+    --bg:#f6f7fb; --card:#fff; --border:#e2e5ec; --accent:#2f65d9; --accent-soft:#eef3fd;
+    --text:#1f2329; --muted:#6f7785;
+    --safe:#16803c; --safe-bg:#edf9f0;
+    --low:#b26a00; --low-bg:#fff8eb;
+    --med:#d45500; --med-bg:#fff2e8;
+    --high:#c62828; --high-bg:#fdeeee;
+    --excl:#7a828e; --excl-bg:#f2f4f7;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); line-height:1.6; padding:24px; }
+  .wrap { max-width:1100px; margin:0 auto; }
+  h1 { font-size:22px; margin-bottom:4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:18px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:18px; margin-bottom:16px; box-shadow:0 1px 2px rgba(0,0,0,.02); }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  textarea { width:100%; min-height:190px; border:1px solid var(--border); border-radius:8px; padding:12px; font-size:14px; resize:vertical; font-family:inherit; }
+  select, button { padding:8px 14px; border-radius:8px; border:1px solid var(--border); font-size:14px; background:#fff; cursor:pointer; transition:all .15s; }
+  button.primary { background:var(--accent); color:#fff; border:none; font-weight:600; }
+  button.secondary { background:var(--accent-soft); color:var(--accent); border:1px solid #c9dafb; font-weight:600; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .label { font-size:13px; color:var(--muted); font-weight:600; margin-bottom:8px; }
+  .chk { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--text); cursor:pointer; user-select:none; }
+  .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:12px; }
+  .metric { border:1px solid var(--border); border-radius:8px; padding:12px; background:#fafbfd; }
+  .metric .k { font-size:12px; color:var(--muted); }
+  .metric .v { font-size:21px; font-weight:700; margin-top:2px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .metric .sub-v { font-size:12px; color:var(--muted); margin-top:4px; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; font-weight:600; }
+  .lv-safe { color:var(--safe); background:var(--safe-bg); }
+  .lv-low  { color:var(--low);  background:var(--low-bg); }
+  .lv-med  { color:var(--med);  background:var(--med-bg); }
+  .lv-high { color:var(--high); background:var(--high-bg); }
+  .lv-excl { color:var(--excl); background:var(--excl-bg); }
+  .notes-box { margin-top:12px; padding:10px 12px; border-radius:8px; background:#f8f9fc; border:1px solid var(--border); font-size:13px; color:#3b4250; }
+  .notes-box li { margin-left:18px; margin-bottom:2px; }
+  .filter-bar { display:flex; justify-content:space-between; align-items:center; margin-top:14px; margin-bottom:8px; flex-wrap:wrap; gap:8px; }
+  .pill-btn { padding:4px 10px; font-size:12px; border-radius:16px; }
+  .pill-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .para-item { border:1px solid var(--border); border-left-width:4px; border-radius:8px; padding:10px 12px; margin-bottom:8px; background:#fff; }
+  .para-item.bd-safe { border-left-color:var(--safe); }
+  .para-item.bd-low  { border-left-color:#e6a100; }
+  .para-item.bd-med  { border-left-color:var(--med); }
+  .para-item.bd-high { border-left-color:var(--high); }
+  .para-item.bd-excl { border-left-color:#b8c0cc; opacity:.78; }
+  .para-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:12px; margin-bottom:4px; }
+  .para-reasons { font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .feat-tags { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:5px; }
+  .feat-tag { font-size:11px; padding:1px 7px; border-radius:4px; background:#f0f3f9; color:#445066; }
+  .feat-tag.warn { background:#fff2e8; color:#c44d00; }
+  .feat-tag.good { background:#edf9f0; color:#16803c; }
+  .para-text { font-size:13.5px; color:var(--text); white-space:pre-wrap; }
+  .seg { border:1px solid var(--border); border-radius:8px; padding:11px 12px; margin-bottom:8px; }
+  .seg .orig { color:var(--muted); font-size:13px; white-space:pre-wrap; }
+  .seg .rew { margin-top:5px; white-space:pre-wrap; }
+  .seg .changes { font-size:12px; color:var(--accent); margin-top:5px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .hidden { display:none !important; }
+  .tip { font-size:12px; color:var(--muted); margin-top:8px; }
+  .status-txt { color:var(--accent); font-size:13px; font-weight:500; }
+  .stale-banner { margin-bottom:10px; padding:8px 12px; border-radius:8px; background:var(--low-bg); border:1px solid #f2d399; color:var(--low); font-size:12.5px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .mode-pill { display:inline-block; margin-left:8px; padding:1px 8px; border-radius:12px; font-size:11.5px; font-weight:500; background:var(--accent-soft); color:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AI 学术写作助手 <span style="font-size:13px;color:var(--muted);font-weight:normal;">对标知网/维普/万方预检 · 多格式导入 · Word 导出</span></h1>
+  <div class="sub">上传文档或粘贴文本 → 先测段落级疑似 AI 率 → 按需润色 / 降AI / 学术优化 → 下载 Word</div>
+
+  <!-- 1. 素材导入与预检 -->
+  <div class="card">
+    <div class="label">1. 素材导入与 AI 风险预检</div>
+    <div class="row">
+      <input type="file" id="file" accept=".txt,.md,.markdown,.docx,.pdf">
+      <button type="button" id="clearFile" class="hidden" style="font-size:12px;padding:4px 10px;">清除已选文件</button>
+      <span style="color:var(--muted);font-size:13px;">支持 txt / md / docx / pdf（上传文件后将自动快速预检）</span>
+    </div>
+    <div class="label" style="margin-top:12px;">或直接粘贴论文文本</div>
+    <textarea id="text" placeholder="在此粘贴论文正文（若已上传文件可留空）"></textarea>
+    <div class="row" style="margin-top:12px;">
+      <button type="button" class="secondary" id="detectBtn">先测 AI 风险（预检）</button>
+      <label class="chk" title="调用已配置的 API 大模型做上下文语义复核，克服单段规则盲区；与方案一统计模型及第二路 RoBERTa 自动融合">
+        <input type="checkbox" id="deepDetect">
+        启用大模型深度语义复核（需配置 API Key）
+      </label>
+      <span id="robertaStatusBadge" class="badge lv-excl" style="font-weight:500;" title="第二路 chinese-roberta-wwm-ext 二分类语义检测头状态">RoBERTa 语义路检测中…</span>
+      <span id="detectSpinner" class="status-txt hidden">正在检测 AI 风险…</span>
+    </div>
+  </div>
+
+  <!-- 1.5 预检诊断报告面板 -->
+  <div class="card hidden" id="detectCard">
+    <div class="label">预检诊断报告（参考商业 AIGC 段落加权口径）<span id="preModePill" class="mode-pill"></span></div>
+    <div id="preStaleBanner" class="stale-banner hidden">
+      <span>检测设置或输入文本已变更，下方预检结果可能与当前设置不一致。</span>
+      <button type="button" class="pill-btn" id="refreshDetectBtn">立即按当前口径重测</button>
+    </div>
+    <div class="metrics">
+      <div class="metric">
+        <div class="k">全文综合疑似 AI 率</div>
+        <div class="v"><span id="preScore">-</span><span id="preBadge" class="badge">-</span></div>
+        <div class="sub-v" id="preCharInfo">-</div>
+      </div>
+      <div class="metric">
+        <div class="k">三大平台参考预估</div>
+        <div class="v" style="font-size:15px;" id="prePlatforms">-</div>
+        <div class="sub-v">知网偏严 · 维普重句式 · 万方偏宽</div>
+      </div>
+      <div class="metric">
+        <div class="k">疑似段落分布（≥25%）</div>
+        <div class="v" id="preSuspectCnt">-</div>
+        <div class="sub-v" id="preExcludedInfo">-</div>
+      </div>
+      <div class="metric">
+        <div class="k">句长波动 / 词汇丰富度</div>
+        <div class="v" style="font-size:17px;" id="preStats">-</div>
+        <div class="sub-v" id="preElapsed">-</div>
+      </div>
+    </div>
+    <ul class="notes-box" id="preNotes"></ul>
+
+    <div class="filter-bar">
+      <span style="font-size:13px;font-weight:600;color:var(--muted);">逐段风险染色透视</span>
+      <div class="row" style="gap:6px;">
+        <select id="platformLens" style="padding:4px 10px;font-size:12px;border-radius:16px;" title="切换不同商业检测平台评分口径查看段落风险">
+          <option value="overall">视角：综合加权口径</option>
+          <option value="cnki">视角：对标知网 CNKI（重逻辑骨架）</option>
+          <option value="vip">视角：对标维普 VIP 4.0（重句法突发度）</option>
+          <option value="wanfang">视角：对标万方“文察”（重显性模板）</option>
+        </select>
+        <button type="button" class="pill-btn active" id="fltAll">全部段落</button>
+        <button type="button" class="pill-btn" id="fltSuspect">仅看疑似段落（≥25%）</button>
+      </div>
+    </div>
+    <div id="preParas"></div>
+  </div>
+
+  <!-- 2. 改写处理设置 -->
+  <div class="card">
+    <div class="label">2. 优化改写与导出设置</div>
+    <div class="row">
+      <select id="mode">
+        <option value="full">全面优化（润色 + 降AI）</option>
+        <option value="academic">学术优化（三维协同）</option>
+        <option value="polish">仅润色</option>
+        <option value="enhance">仅降AI</option>
+        <option value="back_translate">多引擎回译降AI</option>
+        <option value="reduce_dup">仅降重（本地规则，免API）</option>
+        <option value="reduce_ai">仅降AI（本地规则，免API）</option>
+      </select>
+      <select id="output_mode">
+        <option value="compare">输出：对照版（改动标红高亮）</option>
+        <option value="clean">输出：纯净版（仅改写结果）</option>
+      </select>
+      <label class="chk" title="手动开启后，疑似率低于 25% 的安全段落将原样保留，防止人类优质段落被过度改写">
+        <input type="checkbox" id="skipLowRisk">
+        跳过低风险安全段（&lt;25% 不改写）
+      </label>
+      <button class="primary" id="run">开始优化处理</button>
+      <span id="spinner" class="status-txt hidden">正在改写处理中…</span>
+    </div>
+    <div class="tip">提示：建议先执行上方「AI 风险预检」，若全文疑似率已低于 20%（轻度/安全），通常无需强行降 AI；对局部标橙/标红段落可手动勾选「跳过低风险安全段」做精准优化。</div>
+  </div>
+
+  <!-- 3. 改写结果与前后对比 -->
+  <div class="card hidden" id="resultCard">
+    <div class="label">3. 优化结果与前后对比<span id="resultModePill" class="mode-pill"></span></div>
+    <div class="metrics">
+      <div class="metric">
+        <div class="k">疑似 AI 率（处理前）</div>
+        <div class="v"><span id="scoreBefore">-</span><span id="badgeBefore" class="badge">-</span></div>
+        <div class="sub-v" id="platBefore">-</div>
+      </div>
+      <div class="metric">
+        <div class="k">疑似 AI 率（处理后）</div>
+        <div class="v"><span id="scoreAfter">-</span><span id="badgeAfter" class="badge">-</span><span id="scoreDelta" style="font-size:13px;"></span></div>
+        <div class="sub-v" id="platAfter">-</div>
+      </div>
+      <div class="metric">
+        <div class="k">句长波动 burstiness</div>
+        <div class="v" style="font-size:18px;" id="burstAfter">-</div>
+        <div class="sub-v">数值越高代表长短句越自然</div>
+      </div>
+      <div class="metric">
+        <div class="k">词汇丰富度 MATTR</div>
+        <div class="v" style="font-size:18px;" id="ttrAfter">-</div>
+        <div class="sub-v">滑动窗口词级不重复率</div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px;">
+      <a id="download" class="hidden" download><button class="primary">下载 Word 文档</button></a>
+      <span id="elapsed" style="color:var(--muted);font-size:13px;"></span>
+    </div>
+    <div id="segs" style="margin-top:14px;"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let lastPreReport = null;
+let lastPreSignature = '';
+let filterSuspectOnly = false;
+
+function currentInputSignature() {
+  const f = $('file').files[0];
+  const fSig = f ? `${f.name}|${f.size}|${f.lastModified}` : '';
+  const t = $('text').value || '';
+  return `${fSig}#${t.length}:${t.slice(0, 64)}:${t.slice(-64)}#${$('deepDetect').checked ? '1' : '0'}`;
+}
+
+function checkPreStale() {
+  if (!lastPreReport || $('detectCard').classList.contains('hidden')) return;
+  const stale = currentInputSignature() !== lastPreSignature;
+  $('preStaleBanner').classList.toggle('hidden', !stale);
+}
+
+function renderRobertaStatus(st) {
+  const el = $('robertaStatusBadge');
+  if (!el || !st) return;
+  if (st.ready) {
+    el.className = 'badge lv-safe';
+    el.textContent = `第二路 RoBERTa 已就绪 (${st.device || 'cpu'})`;
+    el.title = `模型：${st.model_source || ''}｜${st.reason || ''}`;
+  } else if (st.enabled === false) {
+    el.className = 'badge lv-excl';
+    el.textContent = '第二路 RoBERTa 已关闭';
+    el.title = st.reason || '';
+  } else {
+    el.className = 'badge lv-low';
+    el.textContent = '第二路 RoBERTa 待部署（当前运行方案一+诊断路）';
+    el.title = st.reason || '运行 python scripts/setup_roberta.py 可一键下载约 400MB 权重激活第二路';
+  }
+}
+
+fetch('/api/status').then(r => r.json()).then(d => { if (d && d.roberta) renderRobertaStatus(d.roberta); }).catch(() => {});
+
+function renderDetectReport(rep, elapsedText, signature) {
+  lastPreReport = rep;
+  if (signature) lastPreSignature = signature;
+  if (rep.roberta_status) renderRobertaStatus(rep.roberta_status);
+  $('detectCard').classList.remove('hidden');
+  $('preStaleBanner').classList.add('hidden');
+
+  const modeLabel = rep.fusion_architecture || (rep.deep_detect_used ? '双路融合（方案一+LLM复核）' : '本地方案一+六维诊断');
+  $('preModePill').textContent = modeLabel;
+  $('preScore').textContent = `${rep.score}%`;
+  const badge = $('preBadge');
+  badge.textContent = rep.level;
+  badge.className = `badge ${docBadgeClass(rep.level)}`;
+  $('preCharInfo').textContent = `有效正文 ${rep.effective_chars} 字 / 总计 ${rep.total_chars} 字`;
+  $('prePlatforms').textContent = formatPlatforms(rep.platform_estimates);
+
+  const activeParas = (rep.paragraphs || []).filter(p => !p.excluded).length;
+  const exclParas = (rep.paragraphs || []).length - activeParas;
+  $('preSuspectCnt').textContent = `${rep.suspect_paragraph_count} / ${activeParas} 段`;
+  $('preExcludedInfo').textContent = exclParas > 0 ? `已自动排除 ${exclParas} 段标题/表格/参考文献` : '全部段落均为有效正文';
+  $('preStats').textContent = `${rep.burstiness} / ${rep.ttr}`;
+  $('preElapsed').textContent = elapsedText || modeLabel;
+
+  const notesEl = $('preNotes');
+  notesEl.innerHTML = '';
+  (rep.notes || []).forEach(n => {
+    const li = document.createElement('li');
+    li.textContent = n;
+    notesEl.appendChild(li);
+  });
+  if ($('deepDetect').checked && !rep.deep_detect_used) {
+    const li = document.createElement('li');
+    li.textContent = '提示：当前未检测到可用 API Key 或已开启强制本地模式，本次结果由本地五维统计引擎生成。';
+    notesEl.appendChild(li);
+  }
+
+  renderPreParas();
+}
+
+function docBadgeClass(level) {
+  if (level === '高危') return 'lv-high';
+  if (level === '重度') return 'lv-med';
+  if (level === '中度') return 'lv-low';
+  return 'lv-safe';
+}
+
+function paraProbByLens(p) {
+  const lens = $('platformLens') ? $('platformLens').value : 'overall';
+  if (lens === 'cnki') return p.cnki_prob ?? p.ai_prob;
+  if (lens === 'vip') return p.vip_prob ?? p.ai_prob;
+  if (lens === 'wanfang') return p.wanfang_prob ?? p.ai_prob;
+  return p.ai_prob;
+}
+
+function paraLevelByProb(prob) {
+  if (prob >= 70) return '重度疑似';
+  if (prob >= 45) return '中度疑似';
+  if (prob >= 25) return '轻度疑似';
+  return '安全';
+}
+
+function paraStyleClass(p) {
+  if (p.excluded) return { badge: 'lv-excl', border: 'bd-excl' };
+  const prob = paraProbByLens(p);
+  if (prob >= 70) return { badge: 'lv-high', border: 'bd-high' };
+  if (prob >= 45) return { badge: 'lv-med',  border: 'bd-med' };
+  if (prob >= 25) return { badge: 'lv-low',  border: 'bd-low' };
+  return { badge: 'lv-safe', border: 'bd-safe' };
+}
+
+function renderFeatureTags(p) {
+  const f = p && p.features;
+  if (!f) return '';
+  const tags = [];
+  if (typeof p.roberta_prob === 'number') tags.push(`<span class="feat-tag ${p.roberta_prob >= 50 ? 'warn' : 'good'}">RoBERTa语义 ${p.roberta_prob}%</span>`);
+  if (typeof p.llm_prob === 'number') tags.push(`<span class="feat-tag ${p.llm_prob >= 50 ? 'warn' : ''}">LLM复核 ${p.llm_prob}%</span>`);
+  if (typeof f.rhythm === 'number') tags.push(`<span class="feat-tag ${f.rhythm >= 0.56 ? 'warn' : ''}">节奏匀质 ${Math.round(f.rhythm * 100)}%</span>`);
+  if (typeof f.perplexity === 'number') tags.push(`<span class="feat-tag ${f.perplexity >= 0.42 ? 'warn' : ''}">低困惑词链 ${Math.round(f.perplexity * 100)}%</span>`);
+  if (typeof f.outline === 'number' && f.outline > 0) tags.push(`<span class="feat-tag ${f.outline >= 0.35 ? 'warn' : ''}">提纲分点 ${Math.round(f.outline * 100)}%</span>`);
+  if (typeof f.template === 'number' && f.template > 0) tags.push(`<span class="feat-tag ${f.template >= 0.45 ? 'warn' : ''}">套路骨架 ${Math.round(f.template * 100)}%</span>`);
+  if (typeof f.discourse === 'number' && f.discourse > 0) tags.push(`<span class="feat-tag ${f.discourse >= 0.45 ? 'warn' : ''}">衔接惯性 ${Math.round(f.discourse * 100)}%</span>`);
+  if (typeof f.human_discount === 'number' && f.human_discount >= 0.08) tags.push(`<span class="feat-tag good">人类锚点抵扣 -${Math.round(f.human_discount * 100)}%</span>`);
+  return tags.length ? `<div class="feat-tags">${tags.join('')}</div>` : '';
+}
+
+function formatPlatforms(pe) {
+  if (!pe) return '-';
+  return `知网 ${pe.cnki}% · 维普 ${pe.vip}% · 万方 ${pe.wanfang}%`;
+}
+
+function renderPreParas() {
+  const box = $('preParas');
+  box.innerHTML = '';
+  if (!lastPreReport || !lastPreReport.paragraphs) return;
+  const list = filterSuspectOnly
+    ? lastPreReport.paragraphs.filter(p => !p.excluded && paraProbByLens(p) >= 25)
+    : lastPreReport.paragraphs;
+
+  if (!list.length) {
+    box.innerHTML = '<div style="font-size:13px;color:var(--muted);padding:8px 0;">当前视角下未检出疑似 AI 段落（全部有效正文段均 &lt; 25%）。</div>';
+    return;
+  }
+
+  list.forEach(p => {
+    const st = paraStyleClass(p);
+    const lensProb = paraProbByLens(p);
+    const lensLevel = paraLevelByProb(lensProb);
+    const d = document.createElement('div');
+    d.className = `para-item ${st.border}`;
+    const cleanText = p.text.replace(/^【表格】/, '');
+    if (p.excluded) {
+      d.innerHTML = `
+        <div class="para-head">
+          <span><strong>第 ${p.index} 段</strong> · ${p.chars} 字</span>
+          <span class="badge ${st.badge}">已排除（${escapeHtml(p.exclude_reason)}）</span>
+        </div>
+        <div class="para-text">${escapeHtml(cleanText)}</div>`;
+    } else {
+      d.innerHTML = `
+        <div class="para-head">
+          <span><strong>第 ${p.index} 段</strong> · ${p.chars} 字 · 知网 ${p.cnki_prob}% / 维普 ${p.vip_prob}% / 万方 ${p.wanfang_prob}%</span>
+          <span class="badge ${st.badge}">${lensProb}% · ${escapeHtml(lensLevel)}</span>
+        </div>
+        ${renderFeatureTags(p)}
+        <div class="para-reasons">诊断依据：${escapeHtml((p.reasons || []).join('；'))}</div>
+        <div class="para-text">${escapeHtml(cleanText)}</div>`;
+    }
+    box.appendChild(d);
+  });
+}
+
+async function runDetect() {
+  const file = $('file').files[0];
+  const text = $('text').value;
+  if (!file && !text.trim()) { alert('请先上传文件或粘贴文本'); return; }
+
+  const fd = new FormData();
+  if (file) fd.append('file', file);
+  fd.append('text', text);
+  fd.append('deep_detect', $('deepDetect').checked ? 'true' : 'false');
+
+  $('detectBtn').disabled = true;
+  $('run').disabled = true;
+  $('detectSpinner').classList.remove('hidden');
+
+  try {
+    const resp = await fetch('/api/detect', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (!resp.ok) { alert(data.detail || '预检失败'); return; }
+
+    const rep = data.report;
+    if (data.roberta) renderRobertaStatus(data.roberta);
+    const modeLabel = rep.fusion_architecture || (rep.deep_detect_used ? '双路融合（方案一+LLM复核）' : '本地方案一+六维诊断');
+    renderDetectReport(rep, `${modeLabel} · 耗时 ${data.elapsed_sec}s`, currentInputSignature());
+  } catch (e) {
+    alert('预检请求失败：' + e.message);
+  } finally {
+    $('detectBtn').disabled = false;
+    $('run').disabled = false;
+    $('detectSpinner').classList.add('hidden');
+  }
+}
+
+$('file').addEventListener('change', () => {
+  const hasFile = $('file').files.length > 0;
+  $('clearFile').classList.toggle('hidden', !hasFile);
+  if (hasFile) {
+    if (!$('deepDetect').checked) {
+      runDetect();
+    } else {
+      checkPreStale();
+    }
+  }
+});
+
+$('deepDetect').addEventListener('change', checkPreStale);
+$('text').addEventListener('input', checkPreStale);
+$('refreshDetectBtn').addEventListener('click', runDetect);
+$('platformLens').addEventListener('change', renderPreParas);
+
+$('clearFile').addEventListener('click', () => {
+  $('file').value = '';
+  $('clearFile').classList.add('hidden');
+  $('detectCard').classList.add('hidden');
+  lastPreReport = null;
+});
+
+$('detectBtn').addEventListener('click', runDetect);
+
+$('fltAll').addEventListener('click', () => {
+  filterSuspectOnly = false;
+  $('fltAll').classList.add('active');
+  $('fltSuspect').classList.remove('active');
+  renderPreParas();
+});
+
+$('fltSuspect').addEventListener('click', () => {
+  filterSuspectOnly = true;
+  $('fltSuspect').classList.add('active');
+  $('fltAll').classList.remove('active');
+  renderPreParas();
+});
+
+$('run').addEventListener('click', async () => {
+  const file = $('file').files[0];
+  const text = $('text').value;
+  if (!file && !text.trim()) { alert('请上传文件或输入文本'); return; }
+
+  const fd = new FormData();
+  if (file) fd.append('file', file);
+  fd.append('text', text);
+  fd.append('mode', $('mode').value);
+  fd.append('output_mode', $('output_mode').value);
+  fd.append('skip_low_risk', $('skipLowRisk').checked ? 'true' : 'false');
+  fd.append('deep_detect', $('deepDetect').checked ? 'true' : 'false');
+
+  $('run').disabled = true;
+  $('detectBtn').disabled = true;
+  $('spinner').classList.remove('hidden');
+  $('resultCard').classList.add('hidden');
+
+  try {
+    const resp = await fetch('/api/process', { method:'POST', body: fd });
+    const data = await resp.json();
+    if (!resp.ok) { alert(data.detail || '处理失败'); return; }
+
+    $('resultCard').classList.remove('hidden');
+    const resModeLabel = data.before.fusion_architecture || (data.before.deep_detect_used ? '双路融合（方案一+LLM复核）' : '本地方案一+六维诊断');
+    $('resultModePill').textContent = `当前对比口径：${resModeLabel}`;
+
+    // 若预检面板已展示且口径/内容已过期，同步刷新为本次「处理前」同源报告，杜绝前后矛盾
+    if (!$('detectCard').classList.contains('hidden') && currentInputSignature() !== lastPreSignature) {
+      renderDetectReport(data.before, `${resModeLabel} · 已与本次处理同步`, currentInputSignature());
+    }
+
+    $('scoreBefore').textContent = `${data.before.score}%`;
+    $('badgeBefore').textContent = data.before.level;
+    $('badgeBefore').className = `badge ${docBadgeClass(data.before.level)}`;
+    $('platBefore').textContent = formatPlatforms(data.before.platform_estimates);
+
+    $('scoreAfter').textContent = `${data.after.score}%`;
+    $('badgeAfter').textContent = data.after.level;
+    $('badgeAfter').className = `badge ${docBadgeClass(data.after.level)}`;
+    $('platAfter').textContent = formatPlatforms(data.after.platform_estimates);
+
+    const diff = +(data.after.score - data.before.score).toFixed(1);
+    const deltaEl = $('scoreDelta');
+    if (diff < 0) {
+      deltaEl.textContent = `↓ ${Math.abs(diff)}%`;
+      deltaEl.style.color = 'var(--safe)';
+    } else if (diff > 0) {
+      deltaEl.textContent = `↑ ${diff}%`;
+      deltaEl.style.color = 'var(--med)';
+    } else {
+      deltaEl.textContent = '持平';
+      deltaEl.style.color = 'var(--muted)';
+    }
+
+    $('burstAfter').textContent = `${data.before.burstiness} → ${data.after.burstiness}`;
+    $('ttrAfter').textContent = `${data.before.ttr} → ${data.after.ttr}`;
+    $('elapsed').textContent = `模式：${data.mode_label}${data.skip_low_risk ? '（已保护低风险段）' : ''} · 段落 ${data.meta.paragraphs} 段 · 耗时 ${data.elapsed_sec}s`;
+
+    const dl = $('download');
+    dl.href = data.download_url;
+    dl.classList.remove('hidden');
+
+    const segs = $('segs');
+    segs.innerHTML = '';
+    data.segments.forEach(s => {
+      const d = document.createElement('div');
+      d.className = 'seg';
+      if (s.is_table) {
+        d.innerHTML = `<div class="orig">〔表格保留〕${escapeHtml(s.original.replace(/^【表格】/, ''))}</div>`;
+      } else if (s.is_reference) {
+        d.innerHTML = `<div class="orig">〔参考文献保留〕${escapeHtml(s.original)}</div>`;
+      } else if (s.low_risk_skipped) {
+        d.innerHTML = `<div class="orig">〔低风险安全段保留 · ${s.before_prob}%〕${escapeHtml(s.original)}</div>`;
+      } else if (s.guard_reverted) {
+        d.innerHTML = `<div class="orig">〔择优保留原段 · 防反向劣化 · ${s.before_prob}%〕${escapeHtml(s.original)}</div>`;
+      } else if (s.skipped) {
+        d.innerHTML = `<div class="orig">〔未修改〕${escapeHtml(s.original)}</div>`;
+      } else {
+        const probInfo = (typeof s.before_prob === 'number' && typeof s.after_prob === 'number')
+          ? `<span style="color:var(--muted);">段落疑似率：${s.before_prob}% → ${s.after_prob}%</span>`
+          : '';
+        d.innerHTML = `<div class="orig">原文：${escapeHtml(s.original)}</div>
+                       <div class="rew">改写：${escapeHtml(s.rewritten)}</div>
+                       <div class="changes"><span>策略：${escapeHtml((s.changes||[]).join(' → ') || '—')}</span>${probInfo}</div>`;
+      }
+      segs.appendChild(d);
+    });
+  } catch (e) {
+    alert('请求失败：' + e.message);
+  } finally {
+    $('run').disabled = false;
+    $('detectBtn').disabled = false;
+    $('spinner').classList.add('hidden');
+  }
+});
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+</body>
+</html>
